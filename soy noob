@@ -1,0 +1,91 @@
+"""
+Calculadora CLI segura - soporta: +, -, *, /, //, %, ** y paréntesis.
+Escribe 'salir' o 'exit' para terminar.
+"""
+
+import ast
+import operator
+import sys
+
+# Operadores permitidos mapeados a funciones de Python
+OPERATORS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+    ast.UAdd: operator.pos,
+}
+
+def safe_eval(expr: str):
+    """
+    Evalúa una expresión aritmética de forma segura usando ast.
+    Lanza ValueError si la expresión contiene nodos no permitidos.
+    """
+    try:
+        node = ast.parse(expr, mode='eval').body
+        return _eval_node(node)
+    except ZeroDivisionError:
+        raise
+    except Exception as e:
+        raise ValueError("Expresión inválida") from e
+
+def _eval_node(node):
+    if isinstance(node, ast.BinOp):
+        left = _eval_node(node.left)
+        right = _eval_node(node.right)
+        op_type = type(node.op)
+        if op_type in OPERATORS:
+            return OPERATORS[op_type](left, right)
+        else:
+            raise ValueError(f"Operador no permitido: {op_type}")
+    elif isinstance(node, ast.UnaryOp):
+        operand = _eval_node(node.operand)
+        op_type = type(node.op)
+        if op_type in OPERATORS:
+            return OPERATORS[op_type](operand)
+        else:
+            raise ValueError(f"Operador unario no permitido: {op_type}")
+    elif isinstance(node, ast.Constant):  # Python 3.8+
+        if isinstance(node.value, (int, float)):
+            return node.value
+        else:
+            raise ValueError("Solo números permitidos")
+    elif isinstance(node, ast.Num):  # Compatibilidad con versiones antiguas
+        return node.n
+    elif isinstance(node, ast.Expr):
+        return _eval_node(node.value)
+    else:
+        raise ValueError(f"Nodo no permitido: {type(node)}")
+
+def main():
+    print("Calculadora segura (escribe 'salir' o 'exit' para terminar).")
+    while True:
+        try:
+            expr = input(">>> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nSaliendo.")
+            return
+
+        if not expr:
+            continue
+        if expr.lower() in ("salir", "exit", "quit"):
+            print("Adiós.")
+            return
+
+        try:
+            result = safe_eval(expr)
+            # Mostrar como entero si es entero
+            if isinstance(result, float) and result.is_integer():
+                result = int(result)
+            print(result)
+        except ZeroDivisionError:
+            print("Error: división por cero.")
+        except ValueError as e:
+            print("Expresión inválida:", e)
+
+if __name__ == "__main__":
+    main()
